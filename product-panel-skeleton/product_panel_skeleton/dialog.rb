@@ -94,16 +94,31 @@ module ProductPanelSkeleton
 
       materials = build_materials(images, view_map)
 
-      panels = @builder.build_carcass(
-        dims,
-        thickness_mm: thickness,
-        include_front: include_front,
-        materials: materials,
-        origin: Geom::Point3d.new(0, 0, 0)
-      )
+      analyzer = SilhouetteAnalyzer.new(@image_service)
+      analysis = analyzer.analyze(primary_rep, outline, dims)
+
+      panels = if analysis[:mode] == :box
+                 @builder.build_carcass(
+                   dims,
+                   thickness_mm: thickness,
+                   include_front: include_front,
+                   materials: materials,
+                   origin: Geom::Point3d.new(0, 0, 0)
+                 )
+               else
+                 specs = analysis[:specs]
+                 specs = specs.reject { |s| s.kind == :front_face } unless include_front
+                 @builder.build_from_specs(
+                   specs,
+                   thickness_mm: thickness,
+                   materials: materials,
+                   origin: Geom::Point3d.new(0, 0, 0)
+                 )
+               end
 
       model_name = data['model_name'].to_s.strip
       model_name = '产品板件骨架' if model_name.empty?
+      mode_label = analysis[:mode] == :box ? '标准柜体六面' : '轮廓拆板'
       panels.each do |inst|
         inst.definition.name = "#{model_name}_#{inst.definition.name}"
       end
@@ -113,9 +128,11 @@ module ProductPanelSkeleton
 
       {
         ok: true,
-        message: "已生成 #{panels.length} 块分离板件。",
+        message: "已生成 #{panels.length} 块分离板件（#{mode_label}）。",
         dimensions_mm: dims,
-        outline: outline
+        outline: outline,
+        build_mode: analysis[:mode].to_s,
+        panel_count: panels.length
       }
     end
 

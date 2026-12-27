@@ -111,6 +111,14 @@ module ProductPanelSkeleton
       mat
     end
 
+    def safe_color_at_public(rep, x, y)
+      safe_color_at(rep, x, y)
+    end
+
+    def foreground_pixel_public?(color)
+      !background_pixel?(color)
+    end
+
     private
 
     def safe_color_at(rep, x, y)

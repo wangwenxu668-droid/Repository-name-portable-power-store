@@ -45,7 +45,7 @@
 </head>
 <body>
   <h1>产品图转板件骨架</h1>
-  <p class="hint">导入一张或多张电商产品图，生成<strong>可编辑、边角全分离</strong>的板件骨架。未标注尺寸时将按轮廓与类别比例估算，可在下方手动修正（毫米）。</p>
+  <p class="hint">导入一张或多张电商产品图，生成<strong>可编辑、边角全分离</strong>的板件骨架。插件会按<strong>可见轮廓</strong>自动选择：近似满幅长方体 → 六面柜体；L 形、多门、多格、缺腿空隙等 → 在拐角与主断线处拆成多块正视板 + 横竖隔板 + 必要围板。未标注尺寸时可估算，也可在下方手动修正（毫米）。</p>
 
   <button type="button" class="secondary" onclick="pickImages()" style="width:100%">选择图片…</button>
   <ul id="fileList"></ul>

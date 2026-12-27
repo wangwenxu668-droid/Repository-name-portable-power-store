@@ -3,7 +3,7 @@
 require 'sketchup.rb'
 
 plugin_root = File.join(ProductPanelSkeleton::PLUGIN_DIR, 'product_panel_skeleton')
-%w[strings.rb image_service.rb panel_builder.rb dialog.rb].each do |file|
+%w[strings.rb image_service.rb panel_builder.rb silhouette_analyzer.rb dialog.rb].each do |file|
   load File.join(plugin_root, file)
 end
 
