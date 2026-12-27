@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>产品图转板件骨架</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+      margin: 12px 14px;
+      color: #1a1a1a;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    h1 { font-size: 16px; margin: 0 0 8px; }
+    .hint { color: #555; margin-bottom: 12px; }
+    label { display: block; margin-top: 10px; font-weight: 600; }
+    input, select {
+      width: 100%;
+      padding: 6px 8px;
+      margin-top: 4px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+    }
+    .row { display: flex; gap: 8px; }
+    .row > div { flex: 1; }
+    button {
+      margin-top: 14px;
+      padding: 8px 12px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .primary { background: #2563eb; color: #fff; width: 100%; }
+    .secondary { background: #e5e7eb; color: #111; }
+    #fileList { margin-top: 8px; padding: 8px; background: #f9fafb; border-radius: 4px; min-height: 48px; }
+    #fileList li { margin: 4px 0; word-break: break-all; }
+    #status { margin-top: 10px; padding: 8px; border-radius: 4px; display: none; }
+    #status.ok { display: block; background: #ecfdf5; color: #065f46; }
+    #status.err { display: block; background: #fef2f2; color: #991b1b; }
+    .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-weight: normal; }
+    .check input { width: auto; margin: 0; }
+  </style>
+</head>
+<body>
+  <h1>产品图转板件骨架</h1>
+  <p class="hint">导入一张或多张电商产品图，生成<strong>可编辑、边角全分离</strong>的板件骨架。未标注尺寸时将按轮廓与类别比例估算，可在下方手动修正（毫米）。</p>
+
+  <button type="button" class="secondary" onclick="pickImages()" style="width:100%">选择图片…</button>
+  <ul id="fileList"></ul>
+
+  <label>产品类别（影响深度/高度估算）</label>
+  <select id="category">
+    <option value="generic">通用长方体</option>
+    <option value="cabinet">橱柜 / 柜体</option>
+    <option value="nightstand">床头柜</option>
+    <option value="shoe_cabinet">鞋柜</option>
+    <option value="dresser">斗柜</option>
+    <option value="table">桌几</option>
+  </select>
+
+  <label>模型名称</label>
+  <input id="modelName" type="text" placeholder="产品板件骨架" value="产品板件骨架" />
+
+  <div class="row">
+    <div>
+      <label>宽度 (mm)</label>
+      <input id="widthMm" type="number" min="0" step="1" placeholder="留空自动估算" />
+    </div>
+    <div>
+      <label>深度 (mm)</label>
+      <input id="depthMm" type="number" min="0" step="1" placeholder="留空自动估算" />
+    </div>
+    <div>
+      <label>高度 (mm)</label>
+      <input id="heightMm" type="number" min="0" step="1" placeholder="留空自动估算" />
+    </div>
+  </div>
+
+  <label>板厚 (mm)</label>
+  <input id="thicknessMm" type="number" min="1" step="1" value="15" />
+
+  <label class="check">
+    <input id="includeFront" type="checkbox" checked />
+    生成前板（关闭则留开口，仅五面）
+  </label>
+
+  <button type="button" class="primary" onclick="generate()">生成板件骨架</button>
+  <div id="status"></div>
+
+  <script>
+    let imagePaths = [];
+    let viewAssignments = {};
+
+    function pickImages() {
+      if (window.sketchup && window.sketchup.pick_images) {
+        window.sketchup.pick_images();
+      }
+    }
+
+    window.onImagesPicked = function(paths) {
+      imagePaths = paths || [];
+      viewAssignments = {};
+      const labels = ['正视', '侧视', '俯视', '背视'];
+      const views = ['front', 'side', 'top', 'back'];
+      const ul = document.getElementById('fileList');
+      ul.innerHTML = '';
+      imagePaths.forEach((p, i) => {
+        const view = views[i] || 'front';
+        viewAssignments[p] = view;
+        const li = document.createElement('li');
+        li.textContent = (labels[i] || '正视') + '：' + p;
+        ul.appendChild(li);
+      });
+      setStatus('已选择 ' + imagePaths.length + ' 张图片。', true);
+    };
+
+    function valOrNull(id) {
+      const v = document.getElementById(id).value.trim();
+      return v === '' ? null : v;
+    }
+
+    function generate() {
+      if (!imagePaths.length) {
+        setStatus('请先选择至少一张产品图片。', false);
+        return;
+      }
+      const payload = {
+        images: imagePaths,
+        view_map: viewAssignments,
+        category: document.getElementById('category').value,
+        model_name: document.getElementById('modelName').value || '产品板件骨架',
+        width_mm: valOrNull('widthMm'),
+        depth_mm: valOrNull('depthMm'),
+        height_mm: valOrNull('heightMm'),
+        thickness_mm: document.getElementById('thicknessMm').value || '15',
+        include_front: document.getElementById('includeFront').checked
+      };
+      if (window.sketchup && window.sketchup.generate) {
+        window.sketchup.generate(JSON.stringify(payload));
+      }
+    }
+
+    window.onGenerateDone = function(result) {
+      if (result.ok) {
+        const d = result.dimensions_mm || {};
+        setStatus(
+          result.message + ' 外径约：宽 ' + d.width_mm + ' × 深 ' + d.depth_mm + ' × 高 ' + d.height_mm + ' mm。',
+          true
+        );
+      } else {
+        setStatus(result.message || '生成失败。', false);
+      }
+    };
+
+    function setStatus(msg, ok) {
+      const el = document.getElementById('status');
+      el.textContent = msg;
+      el.className = ok ? 'ok' : 'err';
+    }
+
+    window.pluginReady = function() {};
+  </script>
+</body>
+</html>
